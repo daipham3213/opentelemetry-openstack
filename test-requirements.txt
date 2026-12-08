@@ -5,3 +5,6 @@ opentelemetry-test-utils
 # backend-selection tests exercise threading instead of skipping.
 cotyledon
 futurist
+# the oslo-service greenthread tests import eventlet directly; it is no
+# longer pulled in transitively.
+eventlet
