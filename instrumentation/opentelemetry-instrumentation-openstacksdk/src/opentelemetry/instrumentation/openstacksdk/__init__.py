@@ -28,6 +28,7 @@ Usage::
     OpenStackSDKInstrumentor().instrument()
 """
 
+import inspect
 import logging
 from typing import (
     Any,
@@ -205,6 +206,12 @@ def _request_wrapper(tracer: Tracer) -> Wrapper:
         A ``wrapt``-style wrapper closing over ``tracer``.
     """
 
+    # NOTE: openstacksdk >= 4.x dropped ``service_type`` from
+    #  ``Proxy._extract_name``; probe the signature once, not per request.
+    with_service_type: bool = (
+        "service_type" in inspect.signature(Proxy._extract_name).parameters
+    )
+
     def wrapper(
         wrapped: WrappedFunc,
         instance: Proxy,
@@ -220,7 +227,8 @@ def _request_wrapper(tracer: Tracer) -> Wrapper:
         service_type: Optional[str] = getattr(instance, "service_type", None)
         region_name: Optional[str] = getattr(instance, "region_name", None)
 
-        names = instance._extract_name(url=url, service_type=service_type)
+        extra = {"service_type": service_type} if with_service_type else {}
+        names = instance._extract_name(url=url, **extra)
         span_name: str = f"{method} {'.'.join(names)}"
 
         attributes: Attributes = {
